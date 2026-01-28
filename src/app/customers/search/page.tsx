@@ -1,0 +1,189 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { customerService } from '@/services/customerService';
+import { Customer } from '@/types/customer';
+import { Button, Input } from '@/components/ui';
+
+export default function CustomerSearchPage() {
+  const router = useRouter();
+  const [searchNumber, setSearchNumber] = useState('');
+  const [customer, setCustomer] = useState<Customer | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!searchNumber.trim()) {
+      setError('Please enter a customer number');
+      return;
+    }
+
+    if (!customerService.validateCustomerNumber(searchNumber)) {
+      setError('CUSTOMER NUMBER IS INVALID - Must be exactly 6 numeric characters');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await customerService.getCustomerByNumber(searchNumber);
+      setCustomer(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load customer');
+      setCustomer(null);
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleNewSearch = () => {
+    setCustomer(null);
+    setSearchNumber('');
+    setError(null);
+  };
+
+  return (
+    <div className="p-6 max-w-4xl mx-auto">
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-bold">Customer Search</h1>
+        <Button variant="secondary" onClick={() => router.push('/customers')}>
+          Back to List
+        </Button>
+      </div>
+
+      <div className="bg-white shadow rounded-lg p-6 mb-6">
+        <form onSubmit={handleSearch} className="flex gap-4">
+          <div className="flex-1">
+            <Input
+              label="Customer Number"
+              value={searchNumber}
+              onChange={(e) => {
+                setSearchNumber(e.target.value);
+                setError(null);
+              }}
+              placeholder="Enter 6-digit customer number"
+              maxLength={6}
+              required
+            />
+          </div>
+          <div className="flex items-end gap-2">
+            <Button type="submit" disabled={loading}>
+              {loading ? 'Searching...' : 'Search'}
+            </Button>
+            {customer && (
+              <Button type="button" variant="secondary" onClick={handleNewSearch}>
+                New Search
+              </Button>
+            )}
+          </div>
+        </form>
+        {error && (
+          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded text-red-700">
+            {error}
+          </div>
+        )}
+      </div>
+
+      {customer && (
+        <div className="bg-white shadow rounded-lg p-6">
+          <div className="flex justify-between items-center mb-6">
+            <h2 className="text-lg font-semibold">Customer Details</h2>
+            <div className="flex gap-2">
+              <Button onClick={() => router.push(`/customers/${customer.customerNumber}`)}>
+                View Full Details
+              </Button>
+              <Button onClick={() => router.push(`/customers/${customer.customerNumber}/edit`)}>
+                Update
+              </Button>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Customer Number
+              </label>
+              <p className="text-gray-900 font-mono">{customer.customerNumber}</p>
+            </div>
+            
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Customer Name
+              </label>
+              <p className="text-gray-900">{customer.customerName}</p>
+            </div>
+            
+            <div className="md:col-span-2">
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Address
+              </label>
+              <p className="text-gray-900">{customer.customerAddress}</p>
+            </div>
+            
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Phone Number
+              </label>
+              <p className="text-gray-900">{customer.customerPhone}</p>
+            </div>
+            
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Credit Limit
+              </label>
+              <p className="text-gray-900 text-lg font-semibold text-green-600">
+                ${customer.customerCreditLimit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+            </div>
+            
+            {customer.customerAge && (
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">
+                  Age
+                </label>
+                <p className="text-gray-900">{customer.customerAge} years</p>
+              </div>
+            )}
+            
+            {customer.annualIncome && (
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">
+                  Annual Income
+                </label>
+                <p className="text-gray-900">
+                  ${customer.annualIncome.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </p>
+              </div>
+            )}
+            
+            {customer.creditScore && (
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">
+                  Credit Score
+                </label>
+                <p className="text-gray-900">
+                  <span className={`px-3 py-1 rounded text-sm font-semibold ${
+                    customer.creditScore >= 740 ? 'bg-green-100 text-green-800' :
+                    customer.creditScore >= 670 ? 'bg-blue-100 text-blue-800' :
+                    customer.creditScore >= 580 ? 'bg-yellow-100 text-yellow-800' :
+                    'bg-red-100 text-red-800'
+                  }`}>
+                    {customer.creditScore}
+                    {customer.creditScore >= 800 ? ' (Excellent)' :
+                     customer.creditScore >= 740 ? ' (Very Good)' :
+                     customer.creditScore >= 670 ? ' (Good)' :
+                     customer.creditScore >= 580 ? ' (Fair)' : ' (Poor)'}
+                  </span>
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
